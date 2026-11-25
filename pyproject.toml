@@ -1,0 +1,27 @@
+[project]
+name = "gastos-litestar"
+version = "1.0.0"
+description = "API REST del Ejercicio 6 (entidad Gasto) con Litestar y arquitectura hexagonal"
+requires-python = ">=3.12"
+authors = [{ name = "Rosary Elyn Carmona Navarro", email = "rcarmonan@unicartagena.edu.co" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = [
+    "ignore:Dialect sqlite\\+pysqlite does \\*not\\* support Decimal objects natively",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["migrations/script.py.mako"]
+
+[tool.ruff.lint]
+# E/F: errores y estilo · I: orden de imports · B: bugs comunes · UP: Python moderno
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B017"]

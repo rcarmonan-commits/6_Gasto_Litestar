@@ -1,0 +1,35 @@
+# Entorno de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Datos locales y secretos
+data/*.db
+data/*.db-journal
+.env
+.env.*
+!.env.ejemplo
+*.local.*
+
+# Asistentes y editores
+.claude/
+.agents/
+.spec-kit/
+.cursorrules
+.clinerules
+CLAUDE.md
+copilot-instructions.md
+.vscode/
+.idea/
+
+# Sistema
+~$*
+Thumbs.db
+.DS_Store

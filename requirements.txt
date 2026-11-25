@@ -1,0 +1,11 @@
+# Dependencias de ejecución, con versión fija para que el contenedor, el equipo local
+# y la nube instalen exactamente lo mismo.
+litestar==2.25.0
+uvicorn==0.55.0
+sqlalchemy==2.1.9
+alembic==1.20.1
+pymysql==1.2.4
+cryptography==50.0.2
+pyjwt==2.15.1
+bcrypt==5.0.0
+pydantic==2.14.4
