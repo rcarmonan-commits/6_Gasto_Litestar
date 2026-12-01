@@ -1,0 +1,42 @@
+# Infraestructura como código para Render (Blueprint).
+# Declara el servicio completo; los secretos NO están aquí: van con sync: false y Render
+# los pide una sola vez al crear el Blueprint, y los guarda cifrados en su panel.
+#
+# El nombre del servicio del Blueprint lleva el sufijo -bp a propósito: si coincidiera
+# con un servicio creado a mano, Render lo adoptaría y le sobrescribiría la configuración.
+
+services:
+  - type: web
+    name: gastos-litestar-6-bp
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: true
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # mysql+pymysql://USUARIO:CLAVE@mysql-CUENTA.alwaysdata.net:3306/BASE
+      - key: JWT_SECRET
+        generateValue: true # Render genera una clave aleatoria larga
+      - key: JWT_EXPIRES_MINUTES
+        value: "60"
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO
+        value: "true"
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: EMAIL_GATEWAY_URL
+        sync: false
+      - key: EMAIL_GATEWAY_KEY
+        sync: false
