@@ -1,0 +1,46 @@
+# Modo Docker: levanta la API y una base MariaDB 11, el mismo motor de Alwaysdata.
+#   docker compose up --build
+# API: http://localhost:8000/docs
+#
+# Las credenciales de aquí son solo para este entorno local de contenedores. Se pueden
+# cambiar con un archivo .env junto a este (ver .env.ejemplo).
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: gastos
+      MARIADB_USER: gastos
+      MARIADB_PASSWORD: ${DB_PASSWORD:-gastos_local_2026}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_local_2026}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # MariaDB con poca memoria: cabe en equipos de 8 GB junto al editor y el navegador.
+    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      DATABASE_URL: mysql+pymysql://gastos:${DB_PASSWORD:-gastos_local_2026}@db:3306/gastos
+      JWT_SECRET: ${JWT_SECRET:-clave-local-de-docker-solo-para-pruebas-2026}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@local.test}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-AdminLocal2026}
+      SEED_DEMO: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-DemoLocal2026}
+    ports:
+      - "8000:8000"
+
+volumes:
+  mariadb-data:
