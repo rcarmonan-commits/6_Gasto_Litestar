@@ -238,3 +238,18 @@ def test_conversion_a_usd_informa_si_la_trm_no_esta(client, admin_headers):
     # En las pruebas el servicio externo está apagado: la API responde igual, sin romperse.
     respuesta = client.get("/api/v1/gastos/1/usd", headers=admin_headers).json()
     assert respuesta["trmDisponible"] is False
+
+
+def test_eventos_de_seguridad_quedan_en_el_log(client, maria_headers, caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="app.seguridad")
+    client.post("/api/v1/auth/login", json={"usuario": "admin\nINFO falso", "password": "Mala2026x"})
+    client.get("/api/v1/usuarios", headers=maria_headers)
+    client.get("/api/v1/gastos")
+    lineas = [r.getMessage() for r in caplog.records if r.name == "app.seguridad"]
+    assert any(m.startswith("LOGIN_FALLIDO usuario=admin INFO falso") for m in lineas)
+    assert any("ACCESO_RECHAZADO status=403" in m and "actor=maria.demo" in m for m in lineas)
+    assert any("ACCESO_RECHAZADO status=401" in m for m in lineas)
+    # Nada de lo registrado trae saltos de línea, contraseñas ni tokens.
+    assert all("\n" not in m and "Mala2026x" not in m and "eyJ" not in m for m in lineas)

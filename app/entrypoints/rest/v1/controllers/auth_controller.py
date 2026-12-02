@@ -14,7 +14,9 @@ from app.entrypoints.rest.v1.dto.request.auth_request_dto import LoginRequestDto
 from app.entrypoints.rest.v1.dto.request.user_request_dto import UpdateProfileRequestDto
 from app.entrypoints.rest.v1.dto.response.response_dto import TokenResponseDto, UserResponseDto
 from app.entrypoints.rest.v1.mappers.user_rest_mapper import UserRestMapper
+from app.entrypoints.rest.v1.security import security_log
 from app.entrypoints.rest.v1.security.client_ip import client_ip
+from app.entrypoints.rest.v1.security.login_rate_limiter import TooManyAttemptsException
 from app.entrypoints.rest.v1.swagger.openapi_config import SECURITY
 
 PUBLICA = {"exclude_from_auth": True}
@@ -34,13 +36,19 @@ class AuthController(Controller):
         """
         limitador = request.app.state.login_limiter
         origen = client_ip(request, container.settings.trust_proxy_headers)
-        limitador.check(origen)
+        try:
+            limitador.check(origen)
+        except TooManyAttemptsException:
+            security_log.login_blocked(request, data.usuario)
+            raise
         try:
             token = container.login.execute(LoginRequest(usuario=data.usuario, password=data.password))
         except InvalidCredentialsException:
             limitador.record_failure(origen)
+            security_log.login_failed(request, data.usuario)
             raise
         limitador.reset(origen)
+        security_log.login_ok(request, token.user.username)
         return UserRestMapper.to_token_dto(token)
 
     @post("/registro", opt=PUBLICA, sync_to_thread=True)
