@@ -7,7 +7,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://gastos-litestar-6.onrender.com",
+      "value": "https://gastos-litestar-6-bp.onrender.com",
       "description": "URL del backend desplegado"
     },
     {

@@ -250,13 +250,19 @@ la invalida. Con `?formato=csv` se descargan como CSV.
 
 ## 7. Seguridad aplicada
 
+Cubre las diez categorías del **OWASP Top 10 (2021)**:
+
 | Amenaza (OWASP) | Mitigación |
 |---|---|
 | **A01** Control de acceso roto | Guards por rol en las rutas + reglas de dueño en el dominio; el token se revalida contra la cuenta en cada petición |
-| **A02** Fallos criptográficos | Contraseñas con **bcrypt** (sal por hash); JWT HS256 con clave de 32 bytes o más, solo por variable de entorno |
-| **A03** Inyección | SQL siempre parametrizado (SQLAlchemy); `LIKE` con escape automático de `%` y `_` |
-| **A05** Mala configuración | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` y HSTS en producción; cuerpo máximo de 1 MB |
-| **A07** Fallos de identificación | 5 intentos fallidos por origen en 15 minutos → **429** con `Retry-After`; mismo mensaje para usuario o clave errados; tiempo de respuesta igual aunque la cuenta no exista |
+| **A02** Fallos criptográficos | Contraseñas con **bcrypt** (sal por hash); JWT HS256 con clave de 32 bytes o más, solo por variable de entorno; HSTS en producción |
+| **A03** Inyección | SQL siempre parametrizado (SQLAlchemy); `LIKE` con escape automático de `%` y `_`; DTO con `extra="forbid"` (no se cuela un campo `rol` en el registro) |
+| **A04** Diseño inseguro | Reglas en el dominio con dos barreras de permisos; el registro público nunca crea administradores; nunca se pierde el último administrador |
+| **A05** Mala configuración | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`; cuerpo máximo de 1 MB; contenedor sin root; en producción se niega a arrancar sin `JWT_SECRET` o con SQLite |
+| **A06** Componentes vulnerables | Dependencias con versión fija y **`pip-audit`** en cada push del CI (hoy: 0 vulnerabilidades conocidas) |
+| **A07** Fallos de identificación | 5 intentos fallidos por origen en 15 minutos → **429** con `Retry-After`; mismo mensaje para usuario o clave errados; tiempo de respuesta igual aunque la cuenta no exista; tokens con vencimiento |
+| **A08** Integridad de software y datos | JWT firmado con algoritmo fijo (rechaza `alg: none`); `CHECK` del IVA y llave foránea en la base; despliegue solo desde `main` con CI |
+| **A09** Registro y monitoreo | Log `app.seguridad` de logins fallidos, bloqueos y accesos rechazados (401/403) con origen y cuenta; sin contraseñas ni tokens y limpio de saltos de línea (anti log injection); bitácora de eventos de dominio |
 | **A10** SSRF | Las llamadas salientes solo aceptan `https` hacia IP públicas y no siguen redirecciones |
 | Inyección CSV | Celdas que empiezan por `=`, `+`, `-`, `@`, tabulador o retorno se neutralizan con apóstrofo |
 | Fuga de datos | Ninguna respuesta incluye la contraseña ni su hash; los errores 500 no muestran trazas |
@@ -303,7 +309,7 @@ las [variables de entorno](#12-variables-de-entorno). En Render está declarado 
 .\arrancar.ps1 -Modo pruebas    # o: ./arrancar.sh pruebas
 ```
 
-**105 pruebas**, sin avisos de obsolescencia:
+**106 pruebas**, sin avisos de obsolescencia:
 
 | Capa | Qué verifica |
 |---|---|

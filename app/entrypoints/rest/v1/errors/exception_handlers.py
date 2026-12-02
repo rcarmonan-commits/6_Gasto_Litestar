@@ -30,6 +30,8 @@ from app.domain.exceptions.domain_exception import (
     InvalidValueException,
     NotFoundException,
 )
+from app.domain.exceptions.user_exceptions import InvalidCredentialsException
+from app.entrypoints.rest.v1.security import security_log
 from app.entrypoints.rest.v1.security.login_rate_limiter import TooManyAttemptsException
 
 log = logging.getLogger(__name__)
@@ -78,6 +80,9 @@ def domain_exception_handler(request: Request, exc: DomainException) -> Response
         headers["Retry-After"] = str(exc.retry_after)
     if isinstance(exc, AuthenticationException):
         headers["WWW-Authenticate"] = "Bearer"
+    # El login fallido y el bloqueo ya quedan registrados en el controlador de autenticación.
+    if status in (401, 403) and not isinstance(exc, (InvalidCredentialsException, TooManyAttemptsException)):
+        security_log.access_rejected(request, status, exc.message)
     return Response(_body(request, status, exc.code, exc.message), status_code=status, headers=headers)
 
 
@@ -97,6 +102,8 @@ def http_exception_handler(request: Request, exc: HTTPException) -> Response:
     headers = dict(exc.headers or {})
     if status == 401:
         headers.setdefault("WWW-Authenticate", "Bearer")
+    if status in (401, 403):
+        security_log.access_rejected(request, status, exc.detail)
     return Response(
         _body(request, status, _CODIGO_HTTP.get(status, "HTTP_ERROR"), exc.detail),
         status_code=status,
