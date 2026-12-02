@@ -2,7 +2,8 @@
 #   1. Estilo y pruebas (dominio, casos de uso y API sobre SQLite con las migraciones).
 #   2. Migraciones contra un MariaDB real, el mismo motor de Alwaysdata: lo que pasa en
 #      SQLite puede fallar en MySQL, y aquí se descubre antes del despliegue.
-#   3. Construcción de la imagen Docker que usa Render.
+#   3. Auditoría de dependencias contra vulnerabilidades conocidas (OWASP A06).
+#   4. Construcción de la imagen Docker que usa Render.
 name: CI
 
 on:
@@ -83,6 +84,18 @@ jobs:
           curl -sf -X POST http://127.0.0.1:8000/api/v1/gastos -H "Authorization: Bearer $TOKEN" \
             -H 'Content-Type: application/json' \
             -d '{"fecha":"2026-11-20","valorTotalSinIVA":100000,"tarifaIva":"GENERAL","lugar":"Prueba CI"}'
+
+  auditoria-dependencias:
+    name: Dependencias sin vulnerabilidades (OWASP A06)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pip-audit==2.10.1
+      - name: Auditar requirements.txt contra la base de vulnerabilidades de PyPI
+        run: pip-audit -r requirements.txt --progress-spinner off
 
   imagen-docker:
     name: Imagen Docker
