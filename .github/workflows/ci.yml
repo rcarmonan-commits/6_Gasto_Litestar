@@ -1,15 +1,17 @@
-# Integración continua: en cada push y pull request.
+# Integración y despliegue continuos (CI/CD).
 #   1. Estilo y pruebas (dominio, casos de uso y API sobre SQLite con las migraciones).
 #   2. Migraciones contra un MariaDB real, el mismo motor de Alwaysdata: lo que pasa en
 #      SQLite puede fallar en MySQL, y aquí se descubre antes del despliegue.
 #   3. Auditoría de dependencias contra vulnerabilidades conocidas (OWASP A06).
-#   4. Construcción de la imagen Docker que usa Render.
-name: CI
+#   4. Docker Compose: levanta API + MariaDB tal como en local y prueba la API.
+#   5. Despliegue en Render (solo main, si todo lo anterior pasó) y verificación en línea.
+name: CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main, "feature/**", "fix/**", "chore/**", "docs/**", "security/**", "refactor/**"]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -97,9 +99,67 @@ jobs:
       - name: Auditar requirements.txt contra la base de vulnerabilidades de PyPI
         run: pip-audit -r requirements.txt --progress-spinner off
 
-  imagen-docker:
-    name: Imagen Docker
+  docker-compose:
+    name: Docker Compose (API + MariaDB)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t gastos-litestar:ci .
+      - name: Levantar el sistema completo
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Probar la API dentro de compose
+        run: |
+          set -e
+          BASE=http://127.0.0.1:8000
+          curl -sf $BASE/health | tee /dev/stderr | grep -q '"baseDeDatos":"UP"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $BASE/api/v1/gastos)" = "401"
+          TOKEN=$(curl -sf -X POST $BASE/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d '{"usuario":"admin","password":"AdminLocal2026"}' \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
+          curl -sf -X POST $BASE/api/v1/gastos -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d '{"fecha":"2026-11-20","valorTotalSinIVA":100000,"tarifaIva":"GENERAL","lugar":"Prueba compose"}' \
+            | grep -q '"valorTotalConIVA":119000.0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST $BASE/api/v1/gastos \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d '{"fecha":"2026-11-20","valorTotalSinIVA":100,"ivaTotal":19,"valorTotalConIVA":999,"lugar":"Descuadre"}')" = "422"
+          curl -sf "$BASE/api/v1/gastos?size=50" -H "Authorization: Bearer $TOKEN" | python3 -m json.tool | head -15
+      - name: Logs si algo falló
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Apagar
+        if: always()
+        run: docker compose down -v
+
+  despliegue:
+    name: Despliegue continuo en Render
+    needs: [pruebas, migraciones-mariadb, auditoria-dependencias, docker-compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: render
+      url: https://gastos-litestar-6-bp.onrender.com/docs
+    steps:
+      - name: Disparar el despliegue
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          # Con el webhook configurado, GitHub Actions ordena el despliegue. Sin él,
+          # Render redespliega solo con cada commit en main (autoDeploy del render.yaml).
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+            echo "Despliegue solicitado a Render."
+          else
+            echo "Sin RENDER_DEPLOY_HOOK_URL: Render despliega por autoDeploy."
+          fi
+      - name: Verificar el servicio publicado
+        run: |
+          # El plan gratis puede estar dormido: se espera hasta 5 minutos.
+          URL=https://gastos-litestar-6-bp.onrender.com
+          for i in $(seq 1 30); do
+            if curl -sf -m 20 $URL/health | grep -q '"estado":"UP"'; then break; fi
+            sleep 10
+          done
+          curl -sf -m 20 $URL/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' $URL/docs)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' $URL/api/v1/gastos)" = "401"
+          echo "Servicio en línea: $URL/docs"
