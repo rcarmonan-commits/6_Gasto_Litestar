@@ -330,12 +330,24 @@ colección y ejecútala completa con el Runner.
 check) y redespliega en cada push a `main`. Al arrancar, la aplicación aplica las migraciones
 pendientes y crea el administrador desde las variables de entorno si no existe.
 
-**GitHub Actions** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) en cada push:
+**GitHub Actions** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) automatiza la
+integración y el despliegue en cada push:
 
-1. Estilo (`ruff`) y pruebas (`pytest`).
-2. Migraciones contra un **MariaDB real**: suben, bajan y vuelven a subir; luego arranca la
-   API contra esa base y hace login y un registro de gasto.
-3. Construcción de la imagen Docker.
+| Job | Qué hace |
+|---|---|
+| Estilo y pruebas | `ruff` y las 106 pruebas de `pytest` |
+| Migraciones en MariaDB | Suben, bajan y vuelven a subir contra un **MariaDB 11.4 real**; luego arranca la API contra esa base, inicia sesión y registra un gasto |
+| Dependencias (OWASP A06) | `pip-audit` contra la base de vulnerabilidades de PyPI |
+| Docker Compose | `docker compose up --build` levanta API + MariaDB como en local y se prueban `/health`, el 401, el login, la creación de un gasto y el 422 del IVA |
+| Despliegue continuo | Solo en `main` y si todo lo anterior pasó: ordena el despliegue en Render (webhook `RENDER_DEPLOY_HOOK_URL`) y verifica en línea `/health`, `/docs` y el 401 |
+
+### Ramas
+
+Siguen la convención del repositorio original del curso; cada una se cerró con merge a `main`:
+`feature/domain-layer-components`, `feature/application-layer-components`,
+`feature/infrastructure-layer-components`, `feature/litestar-rest-migration`,
+`security/owasp-hardening`, `chore/litestar-build-setup`, `chore/ci-cd-github-actions` y
+`docs/diagramas-arquitectura`.
 
 > El plan gratis de Render se duerme tras 15 minutos sin tráfico: la primera petición puede
 > tardar hasta un minuto mientras despierta.
