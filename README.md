@@ -11,7 +11,7 @@ con Docker, sin Docker y en la nube.
 | Campo | Detalle |
 |---|---|
 | **Universidad** | Universidad de Cartagena |
-| **Programa** | Ingeniería de Sistemas |
+| **Programa** | Ingeniería de Software |
 | **Asignatura** | Desarrollo Web |
 | **Actividad** | Experimentar el desarrollo de backend con el framework de tu preferencia |
 | **Estudiante** | Rosary Elyn Carmona Navarro |
